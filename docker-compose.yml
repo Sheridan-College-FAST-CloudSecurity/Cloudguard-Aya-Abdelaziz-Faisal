@@ -8,9 +8,13 @@ services:
 
   findings-api:
     build: ./app/findings-api
+    security_opt:
+      - seccomp:./seccomp/findings-api.json
 
   scanner:
     build: ./app/scanner
+    security_opt:
+      - seccomp:./seccomp/scanner.json
 
   mysql:
     image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
