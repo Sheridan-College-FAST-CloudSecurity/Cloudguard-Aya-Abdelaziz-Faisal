@@ -15,4 +15,4 @@ USER nginx
 EXPOSE 8080
 
 #Check the health endpoint to see if the container is healthy
-HEALTHCHECK CMD wget -q --spider http://localhost:8080/health || exit 1
+HEALTHCHECK CMD wget -q --spider http://127.0.0.1:8080/health || exit 1
