@@ -1,0 +1,33 @@
+#venv folder
+venv/
+.venv/
+
+#Cache files
+__pycache__/
+*.pyc
+.pytest_cache/
+
+#Log files
+*.log
+
+#Git and VS Code files
+.git/
+.gitignore
+.vscode/
+.idea/
+
+#Word and README files
+*.docx
+*.md
+
+#Tests
+tests/
+
+#Docker files
+Dockerfile
+.dockerignore
+
+#Secret files
+.env
+secrets/
+.aws/

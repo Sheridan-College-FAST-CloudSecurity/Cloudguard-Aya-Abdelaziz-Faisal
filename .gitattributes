@@ -1,0 +1,2 @@
+# Keep Linux line endings (the files run in Linux containers and on EC2)
+* text=auto eol=lf

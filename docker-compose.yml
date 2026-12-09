@@ -1,0 +1,22 @@
+services:
+  gateway:
+    build: ./app/gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - findings-api
+
+  findings-api:
+    build: ./app/findings-api
+
+  scanner:
+    build: ./app/scanner
+
+  mysql:
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    volumes:
+      - db-data:/var/lib/mysql
+
+volumes:
+  db-data:
+    name: cloudguard_db_data
