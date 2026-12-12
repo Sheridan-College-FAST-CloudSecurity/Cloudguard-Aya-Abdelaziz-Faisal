@@ -5,3 +5,4 @@ __pycache__/
 docker-compose.full-test.yml
 seccomp/traces/raw/
 .pytest_cache/
+healthcheck.log
