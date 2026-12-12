@@ -11,11 +11,22 @@ services:
     depends_on:
       findings-api:
         condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 100
 
   findings-api:
     build: ./app/findings-api
     security_opt:
       - seccomp:./seccomp/findings-api.json
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -27,11 +38,20 @@ services:
     secrets:
       - db_secret
       - api_key
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 100
 
   scanner:
     build: ./app/scanner
     security_opt:
       - seccomp:./seccomp/scanner.json
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "test -f /tmp/heartbeat"]
       interval: 30s
@@ -47,9 +67,18 @@ services:
       - AWS_ACCESS_KEY_ID
       - AWS_SECRET_ACCESS_KEY
       - AWS_SESSION_TOKEN
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 100
 
   mysql:
     image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    user: "999:999"
     volumes:
       - db-data:/var/lib/mysql
     environment:
@@ -66,6 +95,17 @@ services:
     secrets:
       - mysql_password
       - mysql_root_password
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/mysqld
+    cpus: 0.5
+    mem_limit: 1g
+    pids_limit: 100
 
 volumes:
   db-data:
