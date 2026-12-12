@@ -3,24 +3,80 @@ services:
     build: ./app/gateway
     ports:
       - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     depends_on:
-      - findings-api
+      findings-api:
+        condition: service_healthy
 
   findings-api:
     build: ./app/findings-api
     security_opt:
       - seccomp:./seccomp/findings-api.json
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      mysql:
+        condition: service_healthy
+    secrets:
+      - db_secret
+      - api_key
 
   scanner:
     build: ./app/scanner
     security_opt:
       - seccomp:./seccomp/scanner.json
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      findings-api:
+        condition: service_healthy
+    secrets:
+      - api_key
+    environment:
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - AWS_SESSION_TOKEN
 
   mysql:
     image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     volumes:
       - db-data:/var/lib/mysql
+    environment:
+      - MYSQL_DATABASE=cloudguard
+      - MYSQL_USER=cloudguard
+      - MYSQL_PASSWORD_FILE=/run/secrets/mysql_password
+      - MYSQL_ROOT_PASSWORD_FILE=/run/secrets/mysql_root_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    secrets:
+      - mysql_password
+      - mysql_root_password
 
 volumes:
   db-data:
     name: cloudguard_db_data
+
+secrets:
+  db_secret:
+    file: ./secrets/db.json
+  api_key:
+    file: ./secrets/api_key.txt
+  mysql_password:
+    file: ./secrets/mysql_password.txt
+  mysql_root_password:
+    file: ./secrets/mysql_root_password.txt
