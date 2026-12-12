@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 docker-compose.full-test.yml
 seccomp/traces/raw/
+.pytest_cache/
