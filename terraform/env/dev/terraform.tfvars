@@ -20,3 +20,13 @@ create_nat_gateway = true
 # Our public IPs for SSH to the bastion (update when they change)
 admin_cidrs = ["74.12.7.176/32"] # Aya (add Faisal's IP here)
 key_name    = "vockey"
+
+# App hosts
+repo_url = "https://github.com/Sheridan-College-FAST-CloudSecurity/Cloudguard-Aya-Abdelaziz-Faisal.git"
+
+# Placeholders until the first image push (T3 writes the real digests)
+image_refs = {
+  "gateway"      = "ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/cloudguard/gateway@sha256:REPLACE"
+  "findings-api" = "ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/cloudguard/findings-api@sha256:REPLACE"
+  "scanner"      = "ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/cloudguard/scanner@sha256:REPLACE"
+}
