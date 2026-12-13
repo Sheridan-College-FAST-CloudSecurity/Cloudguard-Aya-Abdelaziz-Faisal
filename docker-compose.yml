@@ -1,8 +1,12 @@
 services:
   gateway:
+    container_name: gateway
     build: ./app/gateway
     ports:
       - "8080:8080"
+    networks:
+      - frontend
+      - backend
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
       interval: 30s
@@ -23,7 +27,12 @@ services:
     pids_limit: 100
 
   findings-api:
+    container_name: findings-api
     build: ./app/findings-api
+    networks:
+      - backend
+      - egress
+      - data
     security_opt:
       - seccomp:./seccomp/findings-api.json
       - no-new-privileges:true
@@ -48,7 +57,11 @@ services:
     pids_limit: 100
 
   scanner:
+    container_name: scanner
     build: ./app/scanner
+    networks:
+      - backend
+      - egress
     security_opt:
       - seccomp:./seccomp/scanner.json
       - no-new-privileges:true
@@ -77,6 +90,9 @@ services:
     pids_limit: 100
 
   mysql:
+    container_name: mysql
+    networks:
+      - data
     image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     user: "999:999"
     volumes:
@@ -120,3 +136,15 @@ secrets:
     file: ./secrets/mysql_password.txt
   mysql_root_password:
     file: ./secrets/mysql_root_password.txt
+
+networks:
+  frontend:
+    name: cloudguard_frontend
+  backend:
+    name: cloudguard_backend
+    internal: true
+  egress:
+    name: cloudguard_egress
+  data:
+    name: cloudguard_data
+    internal: true
