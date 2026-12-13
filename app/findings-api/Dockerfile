@@ -1,10 +1,10 @@
-# Builder Stage
-# Python image pinned by digest
+# Builder Stage (pip and the build tools stay here, they are not copied to the final image)
+# Python image pinned by digest (the image cannot change without us knowing)
 FROM python:3.15@sha256:64bff629f589a9dde14df5c61df817688d40c4352ac9338ed416c59ef5b49c35 AS builder
 WORKDIR /app
 #Copy the requirements file first
 COPY requirements.txt .
-#Install the packages in one folder
+#Install the packages in one folder, without the pip cache
 RUN pip install --no-cache-dir --target=/python-packages -r requirements.txt
 
 # Production Stage
@@ -20,7 +20,7 @@ ENV PYTHONPATH=/python-packages
 #Create a non-root user
 RUN adduser --disabled-password --gecos '' appuser
 
-#Copy the application files
+#Copy the application files (.dockerignore keeps secrets, tests and cache files out)
 COPY . .
 #Make appuser the owner of the app folder
 RUN chown -R appuser:appuser /app

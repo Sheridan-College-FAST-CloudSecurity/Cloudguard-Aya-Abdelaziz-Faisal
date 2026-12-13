@@ -1,96 +1,98 @@
+# CloudGuard production stack on the EC2 hosts (started by the systemd unit).
+# Same security settings as the local stack. No mysql here: the app uses RDS.
 services:
   gateway:
     container_name: gateway
-    image: ${GATEWAY_IMAGE}
-    ports:
+    image: ${GATEWAY_IMAGE}   # T6: ECR image by digest, filled in by the Terraform user_data (host/.env)
+    ports:   # T2: only the gateway publishes a port
       - "8080:8080"
-    networks:
+    networks:   # T2: frontend (users) and backend (the API)
       - frontend
       - backend
-    healthcheck:
+    healthcheck:   # T5: Docker checks that the service really works
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 10s
       retries: 3
     depends_on:
       findings-api:
-        condition: service_healthy
-    cap_drop:
+        condition: service_healthy   # T5: start only after this service is healthy
+    cap_drop:   # T4: drop all Linux capabilities, the services need none
       - ALL
     security_opt:
-      - no-new-privileges:true
-    read_only: true
+      - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
+    read_only: true   # T4: root filesystem is read-only, an attacker cannot change or add files
     tmpfs:
-      - /tmp
-    cpus: 0.5
-    mem_limit: 256m
-    pids_limit: 100
+      - /tmp   # the only writable folder, in memory, empty after a restart
+    cpus: 0.5   # T4: one container cannot use all the CPU of the host
+    mem_limit: 256m   # T4: memory limit, protects the host and the other containers
+    pids_limit: 100   # T4: at most 100 processes, stops a fork bomb
 
   findings-api:
     container_name: findings-api
-    image: ${FINDINGS_API_IMAGE}
-    networks:
+    image: ${FINDINGS_API_IMAGE}   # T6: ECR image by digest, filled in by the Terraform user_data (host/.env)
+    networks:   # T2: backend, egress (AWS and RDS) and data (database)
       - backend
       - egress
     security_opt:
-      - seccomp:../seccomp/findings-api.json
-      - no-new-privileges:true
-    healthcheck:
+      - seccomp:../seccomp/findings-api.json   # T3: allow only the syscalls this service uses (built with strace)
+      - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
+    healthcheck:   # T5: Docker checks that the service really works
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
-    secrets:
+    secrets:   # T5: secrets are files in /run/secrets, not environment variables
       - db_secret
       - api_key
-    cap_drop:
+    cap_drop:   # T4: drop all Linux capabilities, the services need none
       - ALL
-    read_only: true
+    read_only: true   # T4: root filesystem is read-only, an attacker cannot change or add files
     tmpfs:
-      - /tmp
-    cpus: 0.5
-    mem_limit: 256m
-    pids_limit: 100
+      - /tmp   # the only writable folder, in memory, empty after a restart
+    cpus: 0.5   # T4: one container cannot use all the CPU of the host
+    mem_limit: 256m   # T4: memory limit, protects the host and the other containers
+    pids_limit: 100   # T4: at most 100 processes, stops a fork bomb
 
   scanner:
     container_name: scanner
-    image: ${SCANNER_IMAGE}
-    networks:
+    image: ${SCANNER_IMAGE}   # T6: ECR image by digest, filled in by the Terraform user_data (host/.env)
+    networks:   # T2: backend (send findings) and egress (AWS APIs)
       - backend
       - egress
     security_opt:
-      - seccomp:../seccomp/scanner.json
-      - no-new-privileges:true
-    healthcheck:
+      - seccomp:../seccomp/scanner.json   # T3: allow only the syscalls this service uses (built with strace)
+      - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
+    healthcheck:   # T5: Docker checks that the service really works
       test: ["CMD-SHELL", "test -f /tmp/heartbeat"]
       interval: 30s
       timeout: 10s
       retries: 3
     depends_on:
       findings-api:
-        condition: service_healthy
-    secrets:
+        condition: service_healthy   # T5: start only after this service is healthy
+    secrets:   # T5: secrets are files in /run/secrets, not environment variables
       - api_key
     environment:
-      - AWS_REGION=us-east-1
-      - AWS_ACCESS_KEY_ID
+      - AWS_REGION=us-east-1   # scanner needs AWS credentials to read security groups
+      - AWS_ACCESS_KEY_ID   # only the name: the value comes from the shell, it is never written in this file
       - AWS_SECRET_ACCESS_KEY
       - AWS_SESSION_TOKEN
-    cap_drop:
+    cap_drop:   # T4: drop all Linux capabilities, the services need none
       - ALL
-    read_only: true
+    read_only: true   # T4: root filesystem is read-only, an attacker cannot change or add files
     tmpfs:
-      - /tmp
-    cpus: 0.5
-    mem_limit: 256m
-    pids_limit: 100
+      - /tmp   # the only writable folder, in memory, empty after a restart
+    cpus: 0.5   # T4: one container cannot use all the CPU of the host
+    mem_limit: 256m   # T4: memory limit, protects the host and the other containers
+    pids_limit: 100   # T4: at most 100 processes, stops a fork bomb
 
 
 volumes:
   db-data:
     name: cloudguard_db_data
 
-secrets:
+secrets:   # written by host/fetch-secrets.sh from AWS Secrets Manager when the host starts
   db_secret:
     file: ./secrets/db.json
   api_key:
@@ -100,11 +102,11 @@ secrets:
   mysql_root_password:
     file: ./secrets/mysql_root_password.txt
 
-networks:
+networks:   # T2: four networks; backend and data are internal
   frontend:
     name: cloudguard_frontend
   backend:
     name: cloudguard_backend
-    internal: true
+    internal: true   # T2: internal network, no route to the internet
   egress:
     name: cloudguard_egress
