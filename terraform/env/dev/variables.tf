@@ -32,3 +32,14 @@ variable "create_nat_gateway" {
   type        = bool
   default     = true
 }
+
+variable "admin_cidrs" {
+  description = "Our admin IP addresses (/32) allowed to SSH to the bastion"
+  type        = list(string)
+}
+
+variable "key_name" {
+  description = "EC2 key pair for SSH (AWS Academy vockey)"
+  type        = string
+  default     = "vockey"
+}

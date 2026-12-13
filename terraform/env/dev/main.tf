@@ -30,3 +30,15 @@ module "vpc" {
   flow_logs_bucket_name = "cloudguard-flowlogs-${var.environment}-1269"
   tags                  = local.tags
 }
+
+module "bastion" {
+  source = "../../modules/bastion"
+
+  environment      = var.environment
+  vpc_id           = module.vpc.vpc_id
+  vpc_cidr         = var.vpc_cidr
+  public_subnet_id = module.vpc.public_subnets[sort(keys(var.subnets))[0]]
+  admin_cidrs      = var.admin_cidrs
+  key_name         = var.key_name
+  tags             = local.tags
+}
