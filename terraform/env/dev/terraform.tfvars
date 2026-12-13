@@ -16,3 +16,7 @@ subnets = {
 }
 
 create_nat_gateway = true
+
+# Our public IPs for SSH to the bastion (update when they change)
+admin_cidrs = ["74.12.7.176/32"] # Aya (add Faisal's IP here)
+key_name    = "vockey"

@@ -13,3 +13,11 @@ output "private_subnets" {
 output "nat_gateway_id" {
   value = module.vpc.nat_gateway_id
 }
+
+output "bastion_public_ip" {
+  value = module.bastion.bastion_public_ip
+}
+
+output "bastion_sg_id" {
+  value = module.bastion.bastion_sg_id
+}
