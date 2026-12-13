@@ -1,0 +1,92 @@
+#!/bin/bash
+# CloudGuard app host (Ubuntu LTS). Everything is configured here, because
+# anything done by hand is lost at the next instance refresh.
+# Based on containerization Assignment 4 user_data (daemon.json + Compose as a systemd unit).
+set -euxo pipefail
+exec > >(tee /var/log/cloudguard-user-data.log) 2>&1
+
+# Image digests: the image pipeline (T3) replaces these three lines
+GATEWAY_IMAGE=${gateway_image}
+FINDINGS_API_IMAGE=${findings_api_image}
+SCANNER_IMAGE=${scanner_image}
+
+REGION=${region}
+VPC_CIDR=${vpc_cidr}
+APP_DIR=/opt/cloudguard
+
+# 1. Packages: Docker + Compose plugin from apt, AWS CLI from snap
+apt-get update -y
+DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose-v2 git
+snap install aws-cli --classic
+
+# 2. Hardened Docker daemon (Assignment 4 daemon.json; selinux line removed: Ubuntu uses AppArmor)
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json <<EOJ
+{
+    "log-driver": "awslogs",
+    "log-opts": {
+        "awslogs-region": "$REGION",
+        "awslogs-group": "${log_group}",
+        "awslogs-create-group": "false"
+    },
+    "userns-remap": "default",
+    "no-new-privileges": true,
+    "icc": false,
+    "live-restore": true
+}
+EOJ
+systemctl enable docker
+systemctl restart docker
+
+# 3. Get the repo (compose file, seccomp profiles, host scripts)
+git clone --depth 1 --branch ${repo_branch} ${repo_url} $APP_DIR
+
+# 4. Host hardening (Linux final, Task 1)
+if [ -f $APP_DIR/host/hardening.sh ]; then
+  bash $APP_DIR/host/hardening.sh
+fi
+
+# 5. Secrets from Secrets Manager into Compose file secrets
+bash $APP_DIR/host/fetch-secrets.sh
+
+# 6. Images by digest from ECR
+cat > $APP_DIR/host/.env <<EOE
+COMPOSE_PROJECT_NAME=cloudguard
+GATEWAY_IMAGE=$GATEWAY_IMAGE
+FINDINGS_API_IMAGE=$FINDINGS_API_IMAGE
+SCANNER_IMAGE=$SCANNER_IMAGE
+EOE
+chmod 600 $APP_DIR/host/.env
+ECR_REGISTRY=$(echo "$GATEWAY_IMAGE" | cut -d/ -f1)
+aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+
+# 7. Compose as a systemd unit (Assignment 4)
+cat > /etc/systemd/system/cloudguard.service <<EOS
+[Unit]
+Description=CloudGuard Docker Compose stack
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=$APP_DIR/host
+ExecStart=/usr/bin/docker compose -f $APP_DIR/${compose_file} up -d
+ExecStop=/usr/bin/docker compose -f $APP_DIR/${compose_file} down
+TimeoutStartSec=0
+
+NoNewPrivileges=yes
+ProtectHome=read-only
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+EOS
+systemctl daemon-reload
+systemctl enable --now cloudguard.service
+
+# 8. Host firewall (Linux final, Task 2). Runs AFTER compose up,
+#    because it reads the Docker networks and the scanner IP.
+if [ -f $APP_DIR/host/firewall.sh ]; then
+  bash $APP_DIR/host/firewall.sh "$VPC_CIDR"
+fi

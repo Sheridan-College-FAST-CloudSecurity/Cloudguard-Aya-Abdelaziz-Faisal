@@ -1,13 +1,14 @@
 # Bastion host (based on Quiz 4 web_server module + Week 10 Lab 3 modules)
 # The only admin path to the private hosts: SSH from our IPs, key-based login.
 
-data "aws_ami" "amazon_linux" {
+# Ubuntu LTS (24.04) from Canonical, same OS as the app hosts
+data "aws_ami" "ubuntu" {
   most_recent = true
-  owners      = ["amazon"]
+  owners      = ["099720109477"] # Canonical
 
   filter {
     name   = "name"
-    values = ["al2023-ami-2023*-x86_64"]
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
   }
 }
 
@@ -50,7 +51,7 @@ resource "aws_vpc_security_group_egress_rule" "ssh_vpc" {
   cidr_ipv4         = var.vpc_cidr
 }
 
-# Outbound HTTPS for package updates (dnf)
+# Outbound HTTPS for package updates (apt)
 resource "aws_vpc_security_group_egress_rule" "https" {
   security_group_id = aws_security_group.bastion.id
   description       = "HTTPS for package updates"
@@ -64,7 +65,7 @@ resource "aws_instance" "bastion" {
   #checkov:skip=CKV2_AWS_41:The bastion needs no AWS API access, so no instance profile (least privilege)
   #checkov:skip=CKV_AWS_88:A bastion must have a public IP; SSH is limited to our /32 addresses
 
-  ami                         = data.aws_ami.amazon_linux.id
+  ami                         = data.aws_ami.ubuntu.id
   instance_type               = var.instance_type
   subnet_id                   = var.public_subnet_id
   vpc_security_group_ids      = [aws_security_group.bastion.id]

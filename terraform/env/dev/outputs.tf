@@ -21,3 +21,19 @@ output "bastion_public_ip" {
 output "bastion_sg_id" {
   value = module.bastion.bastion_sg_id
 }
+
+output "alb_dns_name" {
+  value = module.alb_asg.alb_dns_name
+}
+
+output "app_sg_id" {
+  value = module.alb_asg.app_sg_id
+}
+
+output "asg_name" {
+  value = module.alb_asg.asg_name
+}
+
+output "launch_template_id" {
+  value = module.alb_asg.launch_template_id
+}

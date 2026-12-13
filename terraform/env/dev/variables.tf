@@ -43,3 +43,19 @@ variable "key_name" {
   type        = string
   default     = "vockey"
 }
+
+variable "repo_url" {
+  description = "Git URL the app hosts clone"
+  type        = string
+}
+
+variable "docker_log_group" {
+  description = "CloudWatch log group for container logs (Faisal's CloudWatch module creates it)"
+  type        = string
+  default     = "/cloudguard/dev/containers"
+}
+
+variable "image_refs" {
+  description = "Image references by digest (written by the image pipeline)"
+  type        = map(string)
+}
