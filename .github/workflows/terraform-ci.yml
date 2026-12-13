@@ -1,0 +1,116 @@
+name: Terraform CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# The workflow token can only read the repository
+permissions:
+  contents: read
+
+# Cancel an older run when new commits are pushed to the same branch
+concurrency:
+  group: terraform-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_IN_AUTOMATION: "true"
+  AWS_REGION: us-east-1
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.1"   # use the same version as your Codespace (terraform version)
+          terraform_wrapper: false      # the wrapper adds text to stdout and breaks plan JSON
+
+      - name: terraform fmt
+        working-directory: terraform
+        run: terraform fmt -check -recursive
+
+      - name: terraform validate (dev)
+        working-directory: terraform/env/dev
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Install tfsec (pinned version, checksum verified)
+        if: ${{ !cancelled() }}   
+        env:
+          TFSEC_VERSION: v1.28.14
+        run:  |
+          cd "$RUNNER_TEMP"
+          base="https://github.com/aquasecurity/tfsec/releases/download/${TFSEC_VERSION}"
+          curl -fsSLo tfsec-linux-amd64 "${base}/tfsec-linux-amd64"
+          curl -fsSLo tfsec_checksums.txt "${base}/tfsec_checksums.txt"
+          grep ' tfsec-linux-amd64$' tfsec_checksums.txt | sha256sum -c -
+          sudo install tfsec-linux-amd64 /usr/local/bin/tfsec
+      
+      - name: tfsec
+        if: ${{ !cancelled() }}
+        run: tfsec terraform --no-color  
+
+      - name: Set up Python
+        if: ${{ !cancelled() }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Checkov
+        if: ${{ !cancelled() }}   # run even if tfsec failed, so both scanners report
+        run: |
+          pip3 install --quiet "checkov==3.*"
+          checkov -d terraform --framework terraform --compact --quiet
+
+  plan-and-opa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Pull requests from forks get no secrets, so skip the plan for them
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    defaults:
+      run:
+        working-directory: terraform/env/dev
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.1"
+          terraform_wrapper: false
+
+      - name: Install OPA
+        uses: open-policy-agent/setup-opa@v2
+        with:
+          version: 1.23.0   # use the same version as your Codespace (opa version)
+
+      - name: Configure AWS credentials (AWS Academy session)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: terraform plan
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -lock-timeout=5m -out=plan.out
+          terraform show -json plan.out > plan.json
+
+      - name: OPA policy check
+        run: |
+          echo "OPA violations:"
+          opa eval --format pretty --data ../../policies --input plan.json "data.terraform.violations"
+          # Exit with an error if there is at least one violation
+          opa eval --fail-defined --data ../../policies --input plan.json "data.terraform.violations[_]"

@@ -39,6 +39,8 @@ resource "aws_vpc_security_group_ingress_rule" "ssh_admin" {
   from_port         = 22
   to_port           = 22
   cidr_ipv4         = each.value
+
+  tags = local.common_tags
 }
 
 # Outbound SSH only inside the VPC (to reach the private hosts)
@@ -49,6 +51,8 @@ resource "aws_vpc_security_group_egress_rule" "ssh_vpc" {
   from_port         = 22
   to_port           = 22
   cidr_ipv4         = var.vpc_cidr
+
+  tags = local.common_tags
 }
 
 # Outbound HTTPS for package updates (apt)
@@ -59,6 +63,8 @@ resource "aws_vpc_security_group_egress_rule" "https" {
   from_port         = 443
   to_port           = 443
   cidr_ipv4         = "0.0.0.0/0"
+
+  tags = local.common_tags
 }
 
 resource "aws_instance" "bastion" {
