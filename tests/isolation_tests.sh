@@ -3,7 +3,14 @@
 # CloudGuard isolation tests (Task 7)
 # Run from the cloudguard folder: bash tests/isolation_tests.sh
 
-ALL_CONTAINERS=("gateway" "findings-api" "scanner" "mysql")
+# On Windows Git Bash, stop path conversion (/dev/null, /proc). No effect on Linux.
+export MSYS_NO_PATHCONV=1
+
+ALL_CONTAINERS=("gateway" "findings-api" "scanner")
+# mysql runs only in the local stack (RDS on EC2)
+if [ -n "$(docker ps -q -f name=^mysql$)" ]; then
+    ALL_CONTAINERS+=("mysql")
+fi
 SECCOMP_CONTAINERS=("findings-api" "scanner")
 
 echo "=== Test 1: every container runs as non-root ==="
@@ -35,6 +42,47 @@ for container in "${SECCOMP_CONTAINERS[@]}"; do
     done
 done
 
-# Test 3 (Abdelaziz): the gateway cannot reach the database
+echo "=== Test 3 (Abdelaziz): the gateway cannot reach the database ==="
+# Locally the database is the mysql container. On EC2 run: DB_HOST=<rds-endpoint> bash tests/isolation_tests.sh
+DB_HOST=${DB_HOST:-mysql}
 
-# Test 4 (Faisal): only findings-api and scanner can reach the internet
+docker exec gateway nc -z -w 3 findings-api 8000
+if [ $? -eq 0 ]; then
+    echo "✓ gateway can reach findings-api"
+else
+    echo "✗ gateway cannot reach findings-api"
+fi
+
+docker exec gateway nc -z -w 3 $DB_HOST 3306 2>/dev/null
+if [ $? -ne 0 ]; then
+    echo "✓ gateway cannot reach the database ($DB_HOST)"
+else
+    echo "✗ gateway CAN reach the database ($DB_HOST)"
+fi
+
+echo "=== Test 4 (Faisal): only findings-api and scanner can reach the internet ==="
+for c in findings-api scanner; do
+    docker exec $c curl -s -o /dev/null -m 5 https://aws.amazon.com
+    if [ $? -eq 0 ]; then
+        echo "✓ $c can reach the internet"
+    else
+        echo "✗ $c cannot reach the internet"
+    fi
+done
+
+# mysql runs only in the local stack (RDS on EC2)
+if [ -n "$(docker ps -q -f name=^mysql$)" ]; then
+    docker exec mysql bash -c "timeout 5 bash -c '</dev/tcp/aws.amazon.com/443'" 2>/dev/null
+    if [ $? -ne 0 ]; then
+        echo "✓ mysql cannot reach the internet"
+    else
+        echo "✗ mysql CAN reach the internet"
+    fi
+fi
+
+docker exec gateway nc -z -w 5 aws.amazon.com 443 2>/dev/null
+if [ $? -ne 0 ]; then
+    echo "✓ gateway cannot reach the internet"
+else
+    echo "✗ gateway CAN reach the internet (expected locally: frontend is a normal bridge; the EC2 firewall blocks it)"
+fi
