@@ -1,133 +1,135 @@
+# CloudGuard local stack (Docker Compose).
+# Each security setting has a comment. T1-T5 = the task in the project that asks for it.
 services:
   gateway:
     container_name: gateway
-    build: ./app/gateway
-    ports:
+    build: ./app/gateway   # T1: hardened image from our Dockerfile
+    ports:   # T2: only the gateway publishes a port
       - "8080:8080"
-    networks:
+    networks:   # T2: frontend (users) and backend (the API)
       - frontend
       - backend
-    healthcheck:
+    healthcheck:   # T5: Docker checks that the service really works
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 10s
       retries: 3
     depends_on:
       findings-api:
-        condition: service_healthy
-    cap_drop:
+        condition: service_healthy   # T5: start only after this service is healthy
+    cap_drop:   # T4: drop all Linux capabilities, the services need none
       - ALL
     security_opt:
-      - no-new-privileges:true
-    read_only: true
+      - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
+    read_only: true   # T4: root filesystem is read-only, an attacker cannot change or add files
     tmpfs:
-      - /tmp
-    cpus: 0.5
-    mem_limit: 256m
-    pids_limit: 100
+      - /tmp   # the only writable folder, in memory, empty after a restart
+    cpus: 0.5   # T4: one container cannot use all the CPU of the host
+    mem_limit: 256m   # T4: memory limit, protects the host and the other containers
+    pids_limit: 100   # T4: at most 100 processes, stops a fork bomb
 
   findings-api:
     container_name: findings-api
-    build: ./app/findings-api
-    networks:
+    build: ./app/findings-api   # T1: hardened image from our Dockerfile
+    networks:   # T2: backend, egress (AWS and RDS) and data (database)
       - backend
       - egress
       - data
     security_opt:
-      - seccomp:./seccomp/findings-api.json
-      - no-new-privileges:true
-    healthcheck:
+      - seccomp:./seccomp/findings-api.json   # T3: allow only the syscalls this service uses (built with strace)
+      - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
+    healthcheck:   # T5: Docker checks that the service really works
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
     depends_on:
       mysql:
-        condition: service_healthy
-    secrets:
+        condition: service_healthy   # T5: start only after this service is healthy
+    secrets:   # T5: secrets are files in /run/secrets, not environment variables
       - db_secret
       - api_key
-    cap_drop:
+    cap_drop:   # T4: drop all Linux capabilities, the services need none
       - ALL
-    read_only: true
+    read_only: true   # T4: root filesystem is read-only, an attacker cannot change or add files
     tmpfs:
-      - /tmp
-    cpus: 0.5
-    mem_limit: 256m
-    pids_limit: 100
+      - /tmp   # the only writable folder, in memory, empty after a restart
+    cpus: 0.5   # T4: one container cannot use all the CPU of the host
+    mem_limit: 256m   # T4: memory limit, protects the host and the other containers
+    pids_limit: 100   # T4: at most 100 processes, stops a fork bomb
 
   scanner:
     container_name: scanner
-    build: ./app/scanner
-    networks:
+    build: ./app/scanner   # T1: hardened image from our Dockerfile
+    networks:   # T2: backend (send findings) and egress (AWS APIs)
       - backend
       - egress
     security_opt:
-      - seccomp:./seccomp/scanner.json
-      - no-new-privileges:true
-    healthcheck:
+      - seccomp:./seccomp/scanner.json   # T3: allow only the syscalls this service uses (built with strace)
+      - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
+    healthcheck:   # T5: Docker checks that the service really works
       test: ["CMD-SHELL", "test -f /tmp/heartbeat"]
       interval: 30s
       timeout: 10s
       retries: 3
     depends_on:
       findings-api:
-        condition: service_healthy
-    secrets:
+        condition: service_healthy   # T5: start only after this service is healthy
+    secrets:   # T5: secrets are files in /run/secrets, not environment variables
       - api_key
     environment:
-      - AWS_REGION=us-east-1
-      - AWS_ACCESS_KEY_ID
+      - AWS_REGION=us-east-1   # scanner needs AWS credentials to read security groups
+      - AWS_ACCESS_KEY_ID   # only the name: the value comes from the shell, it is never written in this file
       - AWS_SECRET_ACCESS_KEY
       - AWS_SESSION_TOKEN
-    cap_drop:
+    cap_drop:   # T4: drop all Linux capabilities, the services need none
       - ALL
-    read_only: true
+    read_only: true   # T4: root filesystem is read-only, an attacker cannot change or add files
     tmpfs:
-      - /tmp
-    cpus: 0.5
-    mem_limit: 256m
-    pids_limit: 100
+      - /tmp   # the only writable folder, in memory, empty after a restart
+    cpus: 0.5   # T4: one container cannot use all the CPU of the host
+    mem_limit: 256m   # T4: memory limit, protects the host and the other containers
+    pids_limit: 100   # T4: at most 100 processes, stops a fork bomb
 
   mysql:
     container_name: mysql
-    networks:
+    networks:   # T2: data only, only findings-api can reach it
       - data
-    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
-    user: "999:999"
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b  # T1: pinned by digest, the image cannot change without us knowing
+    user: "999:999"   # mysql runs as the mysql user, not root
     volumes:
-      - db-data:/var/lib/mysql
+      - db-data:/var/lib/mysql   # the only place mysql keeps data (named volume)
     environment:
       - MYSQL_DATABASE=cloudguard
       - MYSQL_USER=cloudguard
-      - MYSQL_PASSWORD_FILE=/run/secrets/mysql_password
+      - MYSQL_PASSWORD_FILE=/run/secrets/mysql_password   # passwords are read from secret files, not from environment variables
       - MYSQL_ROOT_PASSWORD_FILE=/run/secrets/mysql_root_password
-    healthcheck:
+    healthcheck:   # T5: Docker checks that the service really works
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 120s
-    secrets:
+    secrets:   # T5: secrets are files in /run/secrets, not environment variables
       - mysql_password
       - mysql_root_password
-    cap_drop:
+    cap_drop:   # T4: drop all Linux capabilities, the services need none
       - ALL
     security_opt:
-      - no-new-privileges:true
-    read_only: true
+      - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
+    read_only: true   # T4: root filesystem is read-only, an attacker cannot change or add files
     tmpfs:
-      - /tmp
-      - /var/run/mysqld
-    cpus: 0.5
-    mem_limit: 1g
-    pids_limit: 100
+      - /tmp   # the only writable folder, in memory, empty after a restart
+      - /var/run/mysqld   # mysql needs to write its socket here
+    cpus: 0.5   # T4: one container cannot use all the CPU of the host
+    mem_limit: 1g   # T4: memory limit, protects the host and the other containers
+    pids_limit: 100   # T4: at most 100 processes, stops a fork bomb
 
 volumes:
   db-data:
     name: cloudguard_db_data
 
-secrets:
+secrets:   # local test files, never in git (.gitignore); on EC2 they come from AWS Secrets Manager
   db_secret:
     file: ./secrets/db.json
   api_key:
@@ -137,14 +139,14 @@ secrets:
   mysql_root_password:
     file: ./secrets/mysql_root_password.txt
 
-networks:
+networks:   # T2: four networks; backend and data are internal
   frontend:
     name: cloudguard_frontend
   backend:
     name: cloudguard_backend
-    internal: true
+    internal: true   # T2: internal network, no route to the internet
   egress:
     name: cloudguard_egress
   data:
     name: cloudguard_data
-    internal: true
+    internal: true   # T2: internal network, no route to the internet

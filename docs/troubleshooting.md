@@ -1,0 +1,43 @@
+# CloudGuard Troubleshooting Log (Containers)
+
+Problems we hit while building and testing the containers, what caused them, and how we fixed them.
+
+## 1. Gateway health check failed (Task 1)
+- **Problem:** the gateway container stayed `unhealthy`.
+- **Cause:** the health check used `http://localhost:8080/health`. In the Alpine image, `localhost` goes to the IPv6 address `::1`, but nginx listens on IPv4 only.
+- **Fix:** use `http://127.0.0.1:8080/health` in the Dockerfile and in the Compose health check.
+
+## 2. Compose rejected the process limit (Task 4)
+- **Problem:** `docker compose up` failed with "can't set distinct values" for the process limit.
+- **Cause:** `pids_limit` and `deploy.resources.limits.pids` were both set, with different values.
+- **Fix:** keep only one way to set the limits (`cpus`, `mem_limit`, `pids_limit: 100` on each service).
+
+## 3. MySQL was unhealthy on the first start (Task 5)
+- **Problem:** findings-api never started, because mysql was marked `unhealthy`.
+- **Cause:** on the first start, MySQL creates the database, which takes longer than 3 health checks.
+- **Fix:** add `start_period: 120s` to the mysql health check.
+
+## 4. Container did not start with the seccomp profile: fstatfs (Task 3)
+- **Problem:** `fstatfs ... operation not permitted` when the container started.
+- **Cause:** Docker (runc) itself needs some syscalls before our program starts, and Compose reused the old container.
+- **Fix:** add the syscalls from the Assignment 3 profile, and start with `docker compose up -d --force-recreate`.
+
+## 5. Python failed to start: socketpair (Task 3)
+- **Problem:** findings-api crashed at start with an error about `_ssock` / `socketpair`.
+- **Cause:** our first strace started after the program was already running, so it missed the startup syscalls.
+- **Fix:** trace the full startup in a temporary container without seccomp, and add the missing syscalls.
+
+## 6. Scanner crashed at time.sleep (Task 3)
+- **Problem:** `PermissionError: [Errno 1] Operation not permitted` at `time.sleep(INTERVAL)`.
+- **Cause:** `clock_nanosleep` was not in the profile. Our trace never reached the sleep, because the AWS lab keys had expired and the scan stopped early.
+- **Fix:** add `clock_nanosleep` and `nanosleep` to the scanner profile.
+
+## 7. Scanner could not reach AWS under seccomp (Task 3)
+- **Problem:** `Could not connect to the endpoint URL: "https://ec2.us-east-1.amazonaws.com/"`.
+- **Cause:** the profile blocked `sendmmsg` (needed for DNS) and `getpeername` (needed for TLS). We proved it by adding one syscall at a time in a test container.
+- **Fix:** add the network syscalls to the scanner profile. After that the scanner sent its findings (`201`).
+
+## 8. Tests failed when run from PowerShell (Task 7)
+- **Problem:** "findings-api cannot reach the internet", but the internet worked.
+- **Cause:** Git Bash on Windows changes paths like `/dev/null` into Windows paths, so `curl -o /dev/null` inside the container failed (exit code 23).
+- **Fix:** add `export MSYS_NO_PATHCONV=1` at the top of `tests/isolation_tests.sh` (no effect on Linux).
