@@ -1,0 +1,110 @@
+services:
+  gateway:
+    container_name: gateway
+    image: ${GATEWAY_IMAGE}
+    ports:
+      - "8080:8080"
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      findings-api:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 100
+
+  findings-api:
+    container_name: findings-api
+    image: ${FINDINGS_API_IMAGE}
+    networks:
+      - backend
+      - egress
+    security_opt:
+      - seccomp:../seccomp/findings-api.json
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    secrets:
+      - db_secret
+      - api_key
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 100
+
+  scanner:
+    container_name: scanner
+    image: ${SCANNER_IMAGE}
+    networks:
+      - backend
+      - egress
+    security_opt:
+      - seccomp:../seccomp/scanner.json
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      findings-api:
+        condition: service_healthy
+    secrets:
+      - api_key
+    environment:
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - AWS_SESSION_TOKEN
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 100
+
+
+volumes:
+  db-data:
+    name: cloudguard_db_data
+
+secrets:
+  db_secret:
+    file: ./secrets/db.json
+  api_key:
+    file: ./secrets/api_key.txt
+  mysql_password:
+    file: ./secrets/mysql_password.txt
+  mysql_root_password:
+    file: ./secrets/mysql_root_password.txt
+
+networks:
+  frontend:
+    name: cloudguard_frontend
+  backend:
+    name: cloudguard_backend
+    internal: true
+  egress:
+    name: cloudguard_egress
