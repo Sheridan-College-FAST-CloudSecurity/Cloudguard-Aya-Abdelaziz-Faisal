@@ -1,7 +1,7 @@
 services:
   gateway:
     container_name: gateway
-    image: <account-id>.dkr.ecr.us-east-1.amazonaws.com/cloudguard/gateway@sha256:<digest>
+    image: ${GATEWAY_IMAGE}
     ports:
       - "8080:8080"
     networks:
@@ -28,7 +28,7 @@ services:
 
   findings-api:
     container_name: findings-api
-    image: <account-id>.dkr.ecr.us-east-1.amazonaws.com/cloudguard/findings-api@sha256:<digest>
+    image: ${FINDINGS_API_IMAGE}
     networks:
       - backend
       - egress
@@ -54,7 +54,7 @@ services:
 
   scanner:
     container_name: scanner
-    image: <account-id>.dkr.ecr.us-east-1.amazonaws.com/cloudguard/scanner@sha256:<digest>
+    image: ${SCANNER_IMAGE}
     networks:
       - backend
       - egress
