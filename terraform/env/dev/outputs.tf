@@ -37,3 +37,9 @@ output "asg_name" {
 output "launch_template_id" {
   value = module.alb_asg.launch_template_id
 }
+
+
+output "ecr_repository_urls" {
+  description = "ECR repository URLs keyed by name (used by the image pipeline)"
+  value       = module.ecr.ecr_repository_urls
+}
