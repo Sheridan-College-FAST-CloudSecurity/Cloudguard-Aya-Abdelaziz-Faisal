@@ -1,0 +1,89 @@
+name: Publish images
+
+# T3: build the 3 images, push them to ECR by commit SHA, write the new
+# digests into a new launch template version and roll them out.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/publish.yml"
+  workflow_dispatch: # manual run, e.g. right after the first Terraform deploy
+
+# The workflow token can only read the repository
+permissions:
+  contents: read
+
+# Never run two rollouts at the same time
+concurrency:
+  group: publish-images
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ASG_NAME: dev-cloudguard-asg
+
+jobs:
+  build-push-rollout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (AWS Academy session)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          echo "::add-mask::$ACCOUNT_ID"
+          REGISTRY="$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+          echo "REGISTRY=$REGISTRY" >> "$GITHUB_ENV"
+          aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+
+      - name: Build, push and read the digests
+        run: |
+          for svc in gateway findings-api scanner; do
+            image="$REGISTRY/cloudguard/$svc"
+            docker build -t "$image:$GITHUB_SHA" "app/$svc"
+            docker push "$image:$GITHUB_SHA"
+            digest=$(aws ecr describe-images --repository-name "cloudguard/$svc" \
+              --image-ids imageTag="$GITHUB_SHA" \
+              --query 'imageDetails[0].imageDigest' --output text)
+            echo "$svc: $digest"
+            var="$(echo "$svc" | tr 'a-z-' 'A-Z_')_IMAGE"
+            echo "$var=$image@$digest" >> "$GITHUB_ENV"
+          done
+
+      - name: New launch template version with the new digests
+        run: |
+          LT_ID=$(aws autoscaling describe-auto-scaling-groups \
+            --auto-scaling-group-names "$ASG_NAME" \
+            --query 'AutoScalingGroups[0].LaunchTemplate.LaunchTemplateId' --output text)
+          aws ec2 describe-launch-template-versions --launch-template-id "$LT_ID" \
+            --versions '$Latest' \
+            --query 'LaunchTemplateVersions[0].LaunchTemplateData.UserData' --output text \
+            | base64 -d > user_data.sh
+          sed -i \
+            -e "s|^GATEWAY_IMAGE=.*|GATEWAY_IMAGE=$GATEWAY_IMAGE|" \
+            -e "s|^FINDINGS_API_IMAGE=.*|FINDINGS_API_IMAGE=$FINDINGS_API_IMAGE|" \
+            -e "s|^SCANNER_IMAGE=.*|SCANNER_IMAGE=$SCANNER_IMAGE|" \
+            user_data.sh
+          grep -n "_IMAGE=" user_data.sh
+          USER_DATA=$(base64 -w0 user_data.sh)
+          VERSION=$(aws ec2 create-launch-template-version --launch-template-id "$LT_ID" \
+            --source-version '$Latest' \
+            --version-description "images $GITHUB_SHA" \
+            --launch-template-data "{\"UserData\":\"$USER_DATA\"}" \
+            --query 'LaunchTemplateVersion.VersionNumber' --output text)
+          aws ec2 modify-launch-template --launch-template-id "$LT_ID" --default-version "$VERSION"
+          echo "Launch template $LT_ID is now at version $VERSION"
+
+      - name: Start instance refresh
+        run: aws autoscaling start-instance-refresh --auto-scaling-group-name "$ASG_NAME"
