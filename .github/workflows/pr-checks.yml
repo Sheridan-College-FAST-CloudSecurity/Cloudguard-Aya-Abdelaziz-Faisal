@@ -1,0 +1,101 @@
+name: PR Checks
+
+# T2: app checks on every pull request to main. Each job is its own check,
+# so each one can be a required status check on main.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main] # keeps the README badges up to date
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/findings-api
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create virtual environment and install dependencies
+        run: |
+          python -m venv venv
+          source venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run tests
+        run: |
+          source venv/bin/activate
+          python -m pytest -v
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep and Bandit
+        run: pip install semgrep bandit
+
+      # Lesson from Assignment 1: block on WARNING as well, not only on ERROR
+      - name: Semgrep
+        run: semgrep --config p/ci --severity ERROR --severity WARNING --error app
+
+      - name: Bandit (fails on high severity)
+        if: ${{ !cancelled() }}
+        run: bandit -r app --severity-level high
+
+  sca:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: pip-audit (fails on any known vulnerability)
+        run: |
+          pip install pip-audit
+          pip-audit -r app/findings-api/requirements.txt -r app/scanner/requirements.txt
+
+  trivy:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # scan all 3 images even if one fails
+      matrix:
+        service: [gateway, findings-api, scanner]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t cloudguard/${{ matrix.service }}:${{ github.sha }} app/${{ matrix.service }}
+
+      - name: Install Trivy
+        run: curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+
+      # Lesson from Assignment 1: block on High and Critical, and do not use --ignore-unfixed
+      - name: Trivy image scan
+        run: trivy image --severity HIGH,CRITICAL --exit-code 1 --no-progress cloudguard/${{ matrix.service }}:${{ github.sha }}
