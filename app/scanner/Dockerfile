@@ -11,8 +11,8 @@ RUN pip install --no-cache-dir --target=/python-packages -r requirements.txt
 #Use the slim image to make the image smaller, pinned by digest
 FROM python:3.15-slim@sha256:61aca6f3a67d6b3f77996c9fc0e370163fa6402857657f6de7f014ec681a66e9
 WORKDIR /app
-#Install curl for the health check and remove the package lists
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#Remove pip: packages are installed in the builder stage, and pip is not needed at runtime
+RUN python -m pip uninstall -y pip
 #Copy the packages from the builder stage
 COPY --from=builder /python-packages /python-packages
 #Tell python where the packages are
