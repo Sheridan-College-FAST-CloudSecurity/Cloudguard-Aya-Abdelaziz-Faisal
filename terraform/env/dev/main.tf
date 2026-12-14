@@ -59,3 +59,14 @@ module "alb_asg" {
   image_refs         = var.image_refs
   tags               = local.tags
 }
+
+module "ecr" {
+  source = "../../modules/ecr"
+
+  repository_names = [
+    "cloudguard/gateway",
+    "cloudguard/findings-api",
+    "cloudguard/scanner",
+  ]
+  tags = local.tags
+}
