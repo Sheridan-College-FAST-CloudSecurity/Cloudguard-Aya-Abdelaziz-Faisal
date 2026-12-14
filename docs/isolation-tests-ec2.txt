@@ -1,0 +1,24 @@
+CloudGuard isolation tests - EC2 app host in AWS (Auto Scaling group, Ubuntu 24.04)
+Date: 2026-12-14 about 22:47 UTC (copied from the terminal output, screenshot T7_EC2_all_passed.png)
+Host: i-01b0ebb0878d0ac25 (10.20.12.53), started from the launch template user_data, host firewall applied (host/firewall.sh)
+Command: cd /opt/cloudguard && sudo DB_HOST=dev-cloudguard-db.c293pbrpx8qu.us-east-1.rds.amazonaws.com bash tests/isolation_tests.sh
+On EC2 the database is RDS, so there is no mysql container.
+
+=== Test 1: every container runs as non-root ===
+✓ gateway runs as user nginx (uid 101)
+✓ findings-api runs as user appuser (uid 1000)
+✓ scanner runs as user appuser (uid 1000)
+=== Test 2: unshare, mount and ptrace are blocked ===
+✓ findings-api: unshare is blocked
+✓ findings-api: mount is not allowed in the profile
+✓ findings-api: ptrace is not allowed in the profile
+✓ scanner: unshare is blocked
+✓ scanner: mount is not allowed in the profile
+✓ scanner: ptrace is not allowed in the profile
+=== Test 3 (Abdelaziz): the gateway cannot reach the database ===
+✓ gateway can reach findings-api
+✓ gateway cannot reach the database (dev-cloudguard-db.c293pbrpx8qu.us-east-1.rds.amazonaws.com)
+=== Test 4 (Faisal): only findings-api and scanner can reach the internet ===
+✓ findings-api can reach the internet
+✓ scanner can reach the internet
+✓ gateway cannot reach the internet

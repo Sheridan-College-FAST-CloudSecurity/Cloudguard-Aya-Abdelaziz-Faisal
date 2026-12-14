@@ -92,6 +92,7 @@
                 "statfs",
                 "statx",
                 "sysinfo",
+                "tgkill",
                 "umask",
                 "uname",
                 "wait4",
