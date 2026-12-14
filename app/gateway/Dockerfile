@@ -6,6 +6,9 @@ COPY nginx.conf /etc/nginx/nginx.conf
 
 # Production Stage
 FROM nginxinc/nginx-unprivileged:alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+#Install the latest Alpine security fixes (the pinned base image is older than its fixes)
+USER root
+RUN apk upgrade --no-cache
 #Copy only the configuration from the builder stage
 COPY --from=builder /etc/nginx/nginx.conf /etc/nginx/nginx.conf
 #Run the container as the nginx user not root
