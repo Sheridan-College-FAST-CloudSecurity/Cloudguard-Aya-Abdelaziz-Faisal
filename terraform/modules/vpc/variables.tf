@@ -39,7 +39,7 @@ variable "tags" {
 }
 
 variable "flow_logs_bucket_name" {
-  description = "Globally unique S3 bucket name for VPC flow logs"
+  description = "Existing S3 bucket for VPC flow logs (created by hand in the console)"
   type        = string
 }
 
