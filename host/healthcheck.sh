@@ -3,7 +3,12 @@
 # Run with: sudo ./healthcheck.sh
 
 logfile="healthcheck.log"
-containers=("gateway" "findings-api" "scanner" "mysql")   # on EC2 remove "mysql" (RDS is used there)
+containers=("gateway" "findings-api" "scanner")
+# mysql exists only in the local stack (on AWS the app uses RDS).
+# -a also finds a stopped mysql, so a stopped database is still reported as FAIL.
+if [ -n "$(docker ps -a -q -f name=^mysql$)" ]; then
+    containers+=("mysql")
+fi
 status=0   # 0 = healthy, 1 = at least one check failed
 
 # Report header
