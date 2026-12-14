@@ -61,7 +61,7 @@ module "alb_asg" {
 }
 
 module "ecr" {
-  source = "../../modules/ecr"
+  source      = "../../modules/ecr"
   environment = var.environment
 
   repository_names = [
