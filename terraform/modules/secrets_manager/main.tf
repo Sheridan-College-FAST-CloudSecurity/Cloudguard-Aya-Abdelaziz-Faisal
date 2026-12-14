@@ -1,9 +1,9 @@
 locals {
   common_tags = merge(var.tags, {
-    ManagedBy = "Terraform"
+    Environment = var.environment
+    ManagedBy   = "Terraform"
   })
 }
-
 # Names must match host/fetch-secrets.sh
 #tfsec:ignore:aws-ssm-secret-use-customer-key
 resource "aws_secretsmanager_secret" "db" {

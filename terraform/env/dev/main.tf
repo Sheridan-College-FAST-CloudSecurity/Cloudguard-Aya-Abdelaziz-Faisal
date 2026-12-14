@@ -91,7 +91,8 @@ module "rds" {
 }
 
 module "secrets_manager" {
-  source = "../../modules/secrets_manager"
+  source      = "../../modules/secrets_manager"
+  environment = var.environment
 
   db_host     = module.rds.rds_address
   db_username = local.db_username

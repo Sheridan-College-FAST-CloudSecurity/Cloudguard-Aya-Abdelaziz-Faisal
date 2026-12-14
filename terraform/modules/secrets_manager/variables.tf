@@ -1,3 +1,8 @@
+variable "environment" {
+  description = "Environment name used in tags (required by the OPA policy)"
+  type        = string
+}
+
 variable "db_host" {
   description = "RDS hostname (module.rds.rds_address)"
   type        = string
