@@ -41,3 +41,8 @@ Problems we hit while building and testing the containers, what caused them, and
 - **Problem:** "findings-api cannot reach the internet", but the internet worked.
 - **Cause:** Git Bash on Windows changes paths like `/dev/null` into Windows paths, so `curl -o /dev/null` inside the container failed (exit code 23).
 - **Fix:** add `export MSYS_NO_PATHCONV=1` at the top of `tests/isolation_tests.sh` (no effect on Linux).
+
+## 9. findings-api could not shut down cleanly on EC2 (Task 3)
+- **Problem:** in CloudWatch, when the old host was terminated, findings-api logged `PermissionError: [Errno 1] Operation not permitted` at `signal.raise_signal` during shutdown.
+- **Cause:** on `docker stop`, uvicorn catches SIGTERM and then sends the signal again to itself. Python does this with the `tgkill` syscall, and `tgkill` was not in the findings-api profile, because our trace never stopped the container.
+- **Fix:** add `tgkill` to `seccomp/findings-api.json`. We tested it with `python -c "import signal; signal.raise_signal(signal.SIGTERM)"` under the old and the new profile: the error is gone.
