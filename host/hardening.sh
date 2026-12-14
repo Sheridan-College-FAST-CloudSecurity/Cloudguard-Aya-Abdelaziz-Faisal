@@ -10,6 +10,9 @@ PubkeyAuthentication yes
 KbdInteractiveAuthentication no
 EOF
 
+# sshd -t needs this folder; at first boot it does not exist yet
+mkdir -p /run/sshd
+
 # Validate the SSH configuration before restarting
 sshd -t
 
