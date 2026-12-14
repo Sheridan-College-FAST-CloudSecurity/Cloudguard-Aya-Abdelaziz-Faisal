@@ -90,3 +90,10 @@ systemctl enable --now cloudguard.service
 if [ -f $APP_DIR/host/firewall.sh ]; then
   bash $APP_DIR/host/firewall.sh "$VPC_CIDR"
 fi
+
+# 9. Health check every 5 minutes with cron (Linux final, Task 3).
+#    The report goes to /var/log/healthcheck.log
+cat > /etc/cron.d/cloudguard-healthcheck <<'EOC'
+*/5 * * * * root cd /var/log && bash /opt/cloudguard/host/healthcheck.sh > /dev/null 2>&1
+EOC
+chmod 644 /etc/cron.d/cloudguard-healthcheck
