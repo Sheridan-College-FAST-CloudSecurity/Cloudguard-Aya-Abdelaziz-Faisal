@@ -59,3 +59,15 @@ variable "image_refs" {
   description = "Image references by digest (written by the image pipeline)"
   type        = map(string)
 }
+
+variable "db_password" {
+  description = "RDS master password; set with TF_VAR_db_password, never in a file"
+  type        = string
+  sensitive   = true
+}
+
+variable "api_key" {
+  description = "findings-api key; set with TF_VAR_api_key, never in a file"
+  type        = string
+  sensitive   = true
+}

@@ -70,3 +70,43 @@ module "ecr" {
   ]
   tags = local.tags
 }
+
+locals {
+  db_name     = "cloudguard"
+  db_username = "cloudguard"
+}
+
+module "rds" {
+  source = "../../modules/rds"
+
+  environment        = var.environment
+  vpc_id             = module.vpc.vpc_id
+  private_subnet_ids = values(module.vpc.private_subnets)
+  app_sg_id          = module.alb_asg.app_sg_id
+  db_name            = local.db_name
+  db_username        = local.db_username
+  db_password        = var.db_password
+  tags               = local.tags
+}
+
+module "secrets_manager" {
+  source = "../../modules/secrets_manager"
+
+  db_host     = module.rds.rds_address
+  db_username = local.db_username
+  db_password = var.db_password
+  db_name     = local.db_name
+  api_key     = var.api_key
+  tags        = local.tags
+}
+
+module "cloudwatch" {
+  source = "../../modules/cloudwatch"
+
+  environment              = var.environment
+  region                   = var.region
+  container_log_group_name = var.docker_log_group
+  asg_name                 = module.alb_asg.asg_name
+  db_identifier            = module.rds.db_identifier
+  tags                     = local.tags
+}
