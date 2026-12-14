@@ -1,6 +1,7 @@
 locals {
   common_tags = merge(var.tags, {
-    ManagedBy = "Terraform"
+    Environment = var.environment
+    ManagedBy   = "Terraform"
   })
 }
 #tfsec:ignore:aws-ecr-repository-customer-key
