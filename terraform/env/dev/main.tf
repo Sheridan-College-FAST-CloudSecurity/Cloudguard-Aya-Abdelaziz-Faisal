@@ -59,3 +59,16 @@ module "alb_asg" {
   image_refs         = var.image_refs
   tags               = local.tags
 }
+
+# DEMO ONLY (blocked PR): opens SSH on the app hosts to the whole internet.
+# tfsec, Checkov and OPA must stop this pull request. Never merge it.
+resource "aws_vpc_security_group_ingress_rule" "demo_ssh_open" {
+  security_group_id = module.alb_asg.app_sg_id
+  description       = "DEMO: SSH open to the world"
+  ip_protocol       = "tcp"
+  from_port         = 22
+  to_port           = 22
+  cidr_ipv4         = "0.0.0.0/0"
+
+  tags = merge(local.tags, { Environment = var.environment })
+}
