@@ -16,5 +16,7 @@ def test_post_without_api_key():
 
 
 def test_post_bad_body():
-    r = client.post("/findings", json={"check": "x"}, headers={"X-API-Key": "wrong"})
+    r = client.post(
+        "/findings", json={"check": "x"}, headers={"X-API-Key": "wrong"}
+    )
     assert r.status_code == 422

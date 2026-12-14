@@ -63,7 +63,7 @@ resource "aws_db_instance" "database" {
   multi_az               = false
 
   # Disposable lab defaults (same as Week 10 Lab 4)
-  #tfsec:ignore:AVD-AWS-0177  
+  #tfsec:ignore:AVD-AWS-0177
   deletion_protection = false
   skip_final_snapshot = true
 
