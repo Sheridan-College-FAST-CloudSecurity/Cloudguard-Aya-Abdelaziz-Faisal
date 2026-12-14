@@ -62,7 +62,7 @@ fi
 
 echo "=== Test 4 (Faisal): only findings-api and scanner can reach the internet ==="
 for c in findings-api scanner; do
-    docker exec $c curl -s -o /dev/null -m 5 https://aws.amazon.com
+    docker exec $c python -c "import urllib.request; urllib.request.urlopen('https://aws.amazon.com', timeout=5)" 2>/dev/null
     if [ $? -eq 0 ]; then
         echo "✓ $c can reach the internet"
     else

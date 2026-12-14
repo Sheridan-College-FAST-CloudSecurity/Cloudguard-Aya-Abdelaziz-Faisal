@@ -1,0 +1,34 @@
+# Trivy exceptions for the CloudGuard images (T2).
+# Every entry below is a HIGH Debian 13 CVE with NO fixed version available
+# (status "affected" or "fix_deferred"), checked on 2026-12-14.
+# Everything that had a fix was fixed instead: gateway runs apk upgrade (0 findings),
+# and pip (with its vendored setuptools) was removed from the Python images.
+# Review this list when Debian ships fixes or when the base image digest is updated.
+# See the security decision log.
+
+# util-linux family (bsdutils, libblkid1, libmount1, libsmartcols1, libuuid1, liblastlog2-2, login, mount)
+CVE-2026-76642
+CVE-2026-78408
+CVE-2026-78409
+CVE-2026-78410
+
+# curl / libcurl4t64 (findings-api only, used by the container health check)
+CVE-2026-12064
+CVE-2026-8458
+
+# libsqlite3-0
+CVE-2026-119373
+CVE-2026-119374
+CVE-2026-119379
+
+# libsystemd0, libudev1
+CVE-2026-16742
+
+# ncurses (libncursesw6, libtinfo6, ncurses-base, ncurses-bin)
+CVE-2025-69720
+
+# libacl1
+CVE-2026-54369
+
+# perl-base (fix_deferred)
+CVE-2026-9538
