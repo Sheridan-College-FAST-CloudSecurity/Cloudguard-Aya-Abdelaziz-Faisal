@@ -43,3 +43,23 @@ output "ecr_repository_urls" {
   description = "ECR repository URLs keyed by name (used by the image pipeline)"
   value       = module.ecr.ecr_repository_urls
 }
+
+output "rds_address" {
+  description = "RDS endpoint hostname"
+  value       = module.rds.rds_address
+}
+
+output "db_secret_arn" {
+  description = "ARN of the cloudguard/db secret"
+  value       = module.secrets_manager.db_secret_arn
+}
+
+output "api_key_secret_arn" {
+  description = "ARN of the cloudguard/api-key secret"
+  value       = module.secrets_manager.api_key_secret_arn
+}
+
+output "log_group_names" {
+  description = "CloudWatch log groups"
+  value       = module.cloudwatch.log_group_names
+}
