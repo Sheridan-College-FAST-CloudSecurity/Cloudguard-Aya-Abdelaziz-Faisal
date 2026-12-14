@@ -1,6 +1,6 @@
 # Builder Stage (pip and the build tools stay here, they are not copied to the final image)
 # Python image pinned by digest (the image cannot change without us knowing)
-FROM python:3.15@sha256:64bff629f589a9dde14df5c61df817688d40c4352ac9338ed416c59ef5b49c35 AS builder
+FROM python:3.15@sha256:d7b6a37ac99f6b70421289ab39653d5afa3442dbf8da38fe9da1faed005561d8 AS builder
 WORKDIR /app
 #Copy the requirements file first
 COPY requirements.txt .
@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir --target=/python-packages -r requirements.txt
 
 # Production Stage
 #Use the slim image to make the image smaller, pinned by digest
-FROM python:3.15-slim@sha256:61aca6f3a67d6b3f77996c9fc0e370163fa6402857657f6de7f014ec681a66e9
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 WORKDIR /app
 #Install curl for the health check and remove the package lists
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
