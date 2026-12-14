@@ -139,22 +139,16 @@ resource "aws_route_table_association" "private" {
 #  the S3 bucket is then hardened until tfsec and Checkov are clean)
 # ---------------------------------------------------------------
 
-#tfsec:ignore:aws-s3-enable-bucket-logging
-resource "aws_s3_bucket" "flow_logs" {
-  #checkov:skip=CKV_AWS_18:Access logging would need a second log bucket; this bucket only holds flow logs
-  #checkov:skip=CKV_AWS_144:Cross-region replication is not needed for short-lived lab flow logs
-  #checkov:skip=CKV2_AWS_62:No event notifications are needed for flow log objects
-
-  bucket        = var.flow_logs_bucket_name
-  force_destroy = true
-
-  tags = merge(local.common_tags, {
-    Name = var.flow_logs_bucket_name
-  })
+# The bucket itself is created by hand in the console (like the state bucket in Week 12 Lab 1).
+# AWS Academy denies s3:GetBucketObjectLockConfiguration (explicit deny in the SCP), and the
+# AWS provider reads that setting for every aws_s3_bucket, so Terraform cannot manage the bucket.
+# Terraform still hardens it and sends the flow logs to it.
+locals {
+  flow_logs_bucket_arn = "arn:aws:s3:::${var.flow_logs_bucket_name}"
 }
 
 resource "aws_s3_bucket_public_access_block" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
+  bucket = var.flow_logs_bucket_name
 
   block_public_acls       = true
   block_public_policy     = true
@@ -163,7 +157,7 @@ resource "aws_s3_bucket_public_access_block" "flow_logs" {
 }
 
 resource "aws_s3_bucket_versioning" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
+  bucket = var.flow_logs_bucket_name
 
   versioning_configuration {
     status = "Enabled"
@@ -172,17 +166,18 @@ resource "aws_s3_bucket_versioning" "flow_logs" {
 
 #tfsec:ignore:aws-s3-encryption-customer-key
 resource "aws_s3_bucket_server_side_encryption_configuration" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
+  bucket = var.flow_logs_bucket_name
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "aws:kms"
+      # SSE-S3: S3 log delivery does not work with the AWS-managed KMS key
+      sse_algorithm = "AES256"
     }
   }
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
+  bucket = var.flow_logs_bucket_name
 
   rule {
     id     = "expire-flow-logs"
@@ -206,7 +201,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "flow_logs" {
 
 resource "aws_flow_log" "main" {
   vpc_id               = aws_vpc.main.id
-  log_destination      = aws_s3_bucket.flow_logs.arn
+  log_destination      = local.flow_logs_bucket_arn
   log_destination_type = "s3"
   traffic_type         = "ALL"
 
