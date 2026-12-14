@@ -35,5 +35,5 @@ output "private_route_table_id" {
 
 output "flow_logs_bucket" {
   description = "S3 bucket that stores VPC flow logs"
-  value       = aws_s3_bucket.flow_logs.id
+  value       = var.flow_logs_bucket_name
 }

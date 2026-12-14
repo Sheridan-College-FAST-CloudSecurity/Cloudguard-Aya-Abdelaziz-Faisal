@@ -27,7 +27,7 @@ module "vpc" {
   vpc_cidr              = var.vpc_cidr
   subnets               = var.subnets
   create_nat_gateway    = var.create_nat_gateway
-  flow_logs_bucket_name = "cloudguard-flowlogs-${var.environment}-1269"
+  flow_logs_bucket_name = "cloudguard-flowlogs-${var.environment}-aya-1269"
   tags                  = local.tags
 }
 
@@ -61,7 +61,8 @@ module "alb_asg" {
 }
 
 module "ecr" {
-  source = "../../modules/ecr"
+  source      = "../../modules/ecr"
+  environment = var.environment
 
   repository_names = [
     "cloudguard/gateway",
