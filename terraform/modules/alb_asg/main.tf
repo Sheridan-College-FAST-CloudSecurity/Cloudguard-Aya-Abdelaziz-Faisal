@@ -244,6 +244,15 @@ resource "aws_launch_template" "app" {
   }
 
   tags = merge(local.common_tags, { Name = "${local.name}-lt" })
+
+  # The image pipeline (T3) owns the image digests: it writes a new launch template
+  # version with the new GATEWAY_IMAGE, FINDINGS_API_IMAGE and SCANNER_IMAGE lines and
+  # starts an instance refresh. Without this, the next terraform apply would put the
+  # old digests from image_refs back. Trade-off: a change to user_data.sh.tftpl is not
+  # applied by Terraform any more (see the security decision log).
+  lifecycle {
+    ignore_changes = [user_data]
+  }
 }
 
 # ---------------- Auto Scaling group ----------------
