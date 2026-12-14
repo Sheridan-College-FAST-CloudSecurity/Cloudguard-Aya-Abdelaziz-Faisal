@@ -44,7 +44,7 @@ jobs:
           terraform validate
 
       - name: Install tfsec (pinned version, checksum verified)
-        if: ${{ !cancelled() }}   
+        if: ${{ !cancelled() }}
         env:
           TFSEC_VERSION: v1.28.14
         run:  |
@@ -54,10 +54,10 @@ jobs:
           curl -fsSLo tfsec_checksums.txt "${base}/tfsec_checksums.txt"
           grep ' tfsec-linux-amd64$' tfsec_checksums.txt | sha256sum -c -
           sudo install tfsec-linux-amd64 /usr/local/bin/tfsec
-      
+
       - name: tfsec
         if: ${{ !cancelled() }}
-        run: tfsec terraform --no-color  
+        run: tfsec terraform --no-color
 
       - name: Set up Python
         if: ${{ !cancelled() }}

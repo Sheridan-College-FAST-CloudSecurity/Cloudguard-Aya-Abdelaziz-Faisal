@@ -1,0 +1,54 @@
+# T1: pre-commit hooks for CloudGuard.
+# Python hooks: same as our Assignment 1 config (Black, Flake8, Bandit), plus Gitleaks and pip-audit.
+# Terraform hooks: same as Week 12 Lab 3 (terraform_fmt, Checkov, tfsec).
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+
+  # Python
+  - repo: https://github.com/psf/black-pre-commit-mirror
+    rev: 24.1.1
+    hooks:
+      - id: black
+        args: ["--line-length=79"]
+
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.0.0
+    hooks:
+      - id: flake8
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.10
+    hooks:
+      - id: bandit
+        args: ["--severity-level", "high"]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/pypa/pip-audit
+    rev: v2.7.3
+    hooks:
+      - id: pip-audit
+        args: ["-r", "app/findings-api/requirements.txt", "-r", "app/scanner/requirements.txt"]
+
+  # Terraform (Week 12 Lab 3)
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.93.0
+    hooks:
+      - id: terraform_fmt
+      - id: terraform_checkov
+        args:
+          - --args=--quiet
+
+  - repo: https://github.com/aquasecurity/tfsec
+    rev: v1.28.1
+    hooks:
+      - id: tfsec
+        args: ["--concise-output"]
