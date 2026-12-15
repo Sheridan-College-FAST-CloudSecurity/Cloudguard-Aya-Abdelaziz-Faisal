@@ -11,13 +11,19 @@ ALL_CONTAINERS=("gateway" "findings-api" "scanner")
 if [ -n "$(docker ps -q -f name=^mysql$)" ]; then
     ALL_CONTAINERS+=("mysql")
 fi
-SECCOMP_CONTAINERS=("findings-api" "scanner")
+SECCOMP_CONTAINERS=("gateway" "findings-api" "scanner")
 
 echo "=== Test 1: every container runs as non-root ==="
 for container in "${ALL_CONTAINERS[@]}"; do
-    uid=$(docker exec $container id -u)
+    # A distroless image has no id command, so we ask Python instead
+    uid=$(docker exec $container id -u 2>/dev/null)
+    name=$(docker exec $container id -un 2>/dev/null)
+    if ! [[ "$uid" =~ ^[0-9]+$ ]]; then
+        uid=$(docker exec $container python3 -c "import os; print(os.getuid())")
+        name=$(docker exec $container python3 -c "import os, pwd; print(pwd.getpwuid(os.getuid()).pw_name)")
+    fi
     if [ "$uid" != "0" ]; then
-        echo "✓ $container runs as user $(docker exec $container id -un) (uid $uid)"
+        echo "✓ $container runs as user $name (uid $uid)"
     else
         echo "✗ $container runs as root"
     fi
@@ -25,7 +31,8 @@ done
 
 echo "=== Test 2: unshare, mount and ptrace are blocked ==="
 for container in "${SECCOMP_CONTAINERS[@]}"; do
-    docker exec $container unshare 2>&1 | grep -q "Operation not permitted"
+    # A distroless image has no unshare command, so Python calls the unshare syscall instead
+    { docker exec $container unshare 2>&1 || docker exec $container python3 -c "import ctypes, os; libc = ctypes.CDLL(None, use_errno=True); libc.unshare(0x20000) == 0 or print(os.strerror(ctypes.get_errno()))"; } 2>&1 | grep "Operation not permitted" > /dev/null
     if [ $? -eq 0 ]; then
         echo "✓ $container: unshare is blocked"
     else

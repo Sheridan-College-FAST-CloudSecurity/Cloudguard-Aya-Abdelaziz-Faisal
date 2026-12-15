@@ -46,3 +46,16 @@ Problems we hit while building and testing the containers, what caused them, and
 - **Problem:** in CloudWatch, when the old host was terminated, findings-api logged `PermissionError: [Errno 1] Operation not permitted` at `signal.raise_signal` during shutdown.
 - **Cause:** on `docker stop`, uvicorn catches SIGTERM and then sends the signal again to itself. Python does this with the `tgkill` syscall, and `tgkill` was not in the findings-api profile, because our trace never stopped the container.
 - **Fix:** add `tgkill` to `seccomp/findings-api.json`. We tested it with `python -c "import signal; signal.raise_signal(signal.SIGTERM)"` under the old and the new profile: the error is gone.
+
+## 10. Gateway seccomp profile: the container did not start, then responses were empty (Bonus)
+- **Problem 1:** with the first gateway profile the container did not start: `reopen exec fifo ... statx ... operation not permitted`, then `readlinkat ... operation not permitted`.
+- **Cause 1:** Docker (runc) needs some syscalls to start the container after the profile is applied. Our strace only saw nginx, not runc.
+- **Fix 1:** add `statx`, `readlinkat` and `futex`, one at a time, and start again after each one.
+- **Problem 2:** the gateway was healthy, but `/api/health` returned 200 with an empty body, and the nginx log showed `readv() failed (1: Operation not permitted) while reading upstream`.
+- **Cause 2:** nginx uses `readv` to read bigger answers from findings-api. Our traced requests were too small to need it.
+- **Fix 2:** add `readv`. We now check the body of the answer, not only the status code: 300 requests, all 200 with the full body.
+
+## 11. Distroless findings-api: the tests could not run inside it (Bonus)
+- **Problem:** the isolation tests failed for findings-api: `exec: "id": executable file not found`, and the same for `unshare` and `curl` (health check).
+- **Cause:** a distroless image has only Python: no shell, no `id`, no `unshare`, no `curl`.
+- **Fix:** the health check uses Python (`urllib.request`), and the tests ask Python for the user id and call the `unshare` syscall with `ctypes` when the command is missing. The builder stage uses Python 3.13, the same version as the distroless image, so the compiled packages work.
