@@ -85,5 +85,11 @@ jobs:
           aws ec2 modify-launch-template --launch-template-id "$LT_ID" --default-version "$VERSION"
           echo "Launch template $LT_ID is now at version $VERSION"
 
-      - name: Start instance refresh
-        run: aws autoscaling start-instance-refresh --auto-scaling-group-name "$ASG_NAME"
+      - name: Replace the instances (instance refresh is blocked in AWS Academy)
+        run: |
+          for id in $(aws autoscaling describe-auto-scaling-groups \
+              --auto-scaling-group-names "$ASG_NAME" \
+              --query 'AutoScalingGroups[0].Instances[].InstanceId' --output text); do
+            aws autoscaling terminate-instance-in-auto-scaling-group \
+              --instance-id "$id" --no-should-decrement-desired-capacity
+          done
