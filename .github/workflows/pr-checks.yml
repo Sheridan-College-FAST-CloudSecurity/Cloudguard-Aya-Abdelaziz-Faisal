@@ -99,3 +99,15 @@ jobs:
       # Lesson from Assignment 1: block on High and Critical, and do not use --ignore-unfixed
       - name: Trivy image scan
         run: trivy image --severity HIGH,CRITICAL --exit-code 1 --no-progress cloudguard/${{ matrix.service }}:${{ github.sha }}
+
+      # Bonus: SBOM (CycloneDX) for each image, attached to the pipeline run
+      - name: SBOM (CycloneDX)
+        if: ${{ !cancelled() }}
+        run: trivy image --format cyclonedx --output sbom-${{ matrix.service }}.cdx.json --no-progress cloudguard/${{ matrix.service }}:${{ github.sha }}
+
+      - name: Upload SBOM
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.service }}
+          path: sbom-${{ matrix.service }}.cdx.json
