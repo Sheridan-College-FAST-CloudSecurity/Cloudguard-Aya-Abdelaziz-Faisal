@@ -32,3 +32,16 @@ CVE-2026-54369
 
 # perl-base (fix_deferred)
 CVE-2026-9538
+
+# Bonus distroless findings-api (gcr.io/distroless/python3-debian13), checked on 2026-12-14:
+# Debian python3.13 packages and libexpat1, all status "affected" with NO fixed version yet
+CVE-2026-15308
+CVE-2026-19445
+CVE-2026-19553
+CVE-2026-7210
+CVE-2026-82049
+CVE-2026-113351
+CVE-2026-115506
+CVE-2026-117610
+CVE-2026-118370
+CVE-2026-137992

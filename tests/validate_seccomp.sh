@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Test script for validating SecComp profiles (from Assignment 3)
-TEST_CONTAINERS=("findings-api" "scanner")
+TEST_CONTAINERS=("gateway" "findings-api" "scanner")
 
 for container in "${TEST_CONTAINERS[@]}"; do
     echo "Testing $container..."
@@ -15,7 +15,8 @@ for container in "${TEST_CONTAINERS[@]}"; do
     fi
 
     # Test 2: Verify blocked syscalls (unshare)
-    docker exec $container unshare 2>&1 | grep -q "Operation not permitted"
+    # A distroless image has no unshare command, so Python calls the unshare syscall instead
+    { docker exec $container unshare 2>&1 || docker exec $container python3 -c "import ctypes, os; libc = ctypes.CDLL(None, use_errno=True); libc.unshare(0x20000) == 0 or print(os.strerror(ctypes.get_errno()))"; } 2>&1 | grep "Operation not permitted" > /dev/null
     if [ $? -eq 0 ]; then
         echo "✓ unshare is blocked"
     else

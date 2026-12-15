@@ -21,6 +21,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
+      - seccomp:./seccomp/gateway.json   # Bonus: custom profile for the gateway too (built with strace)
     read_only: true   # T4: root filesystem is read-only, an attacker cannot change or add files
     tmpfs:
       - /tmp   # the only writable folder, in memory, empty after a restart
@@ -39,7 +40,7 @@ services:
       - seccomp:./seccomp/findings-api.json   # T3: allow only the syscalls this service uses (built with strace)
       - no-new-privileges:true   # T4: a process cannot get more privileges (for example with setuid)
     healthcheck:   # T5: Docker checks that the service really works
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]   # Bonus: Python, because the distroless image has no curl
       interval: 30s
       timeout: 10s
       retries: 3

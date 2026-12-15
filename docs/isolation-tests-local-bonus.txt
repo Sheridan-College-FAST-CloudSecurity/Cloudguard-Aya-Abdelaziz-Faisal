@@ -1,0 +1,30 @@
+CloudGuard isolation tests - local stack with the bonus changes (Windows laptop, Docker Desktop)
+Date: 2026-12-14 about 23:55
+Changes: custom seccomp profile for the gateway, findings-api on a distroless image
+Command: bash tests/isolation_tests.sh
+Note: the EC2 output (docs/isolation-tests-ec2.txt) was taken before these bonus changes.
+
+$ bash tests/isolation_tests.sh
+=== Test 1: every container runs as non-root ===
+✓ gateway runs as user nginx (uid 101)
+✓ findings-api runs as user nonroot (uid 65532)
+✓ scanner runs as user appuser (uid 1000)
+✓ mysql runs as user mysql (uid 999)
+=== Test 2: unshare, mount and ptrace are blocked ===
+✓ gateway: unshare is blocked
+✓ gateway: mount is not allowed in the profile
+✓ gateway: ptrace is not allowed in the profile
+✓ findings-api: unshare is blocked
+✓ findings-api: mount is not allowed in the profile
+✓ findings-api: ptrace is not allowed in the profile
+✓ scanner: unshare is blocked
+✓ scanner: mount is not allowed in the profile
+✓ scanner: ptrace is not allowed in the profile
+=== Test 3 (Abdelaziz): the gateway cannot reach the database ===
+✓ gateway can reach findings-api
+✓ gateway cannot reach the database (mysql)
+=== Test 4 (Faisal): only findings-api and scanner can reach the internet ===
+✓ findings-api can reach the internet
+✓ scanner can reach the internet
+✓ mysql cannot reach the internet
+✗ gateway CAN reach the internet (expected locally: frontend is a normal bridge; the EC2 firewall blocks it)
